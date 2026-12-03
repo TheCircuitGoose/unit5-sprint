@@ -14,13 +14,13 @@ PURSUE: Mr. Harpoon moves towards the player if he thinks the player has a phone
 CONFUSED: Mr. Harpoon is stunned temporarily if he cannot determine the origin of a phone noise
 
 ## Transitions:
-PATROL -> INVESTIGATE - A phone buzzes within Mr. Harpoon's hearing radius
-INVESTIGATE -> PATROL - Mr. Harpoon collects an uncollected phone
-INVESTIGATE -> CONFUSED - Mr. Harpoon reaches the origin of the sound but cannot find the phone
-CONFUSED -> PATROL - Mr. Harpoon is stunned for a few moments before he continues to patrol
-PATROL -> PURSUE - (Mr. Harpoon is in very close proximity to the player AND the player has at least one phone) OR (The player is in Mr. Harpoon's hearing radius to the player AND a phone the player is carrying a phone)
-PURSUE -> PATROL - The player leaves Mr. Harpoon's targeting radius
-PURSUE -> INVESTIGATE - Mr. Harpoon is distracted by another phone making a noise
+* PATROL -> INVESTIGATE - A phone buzzes within Mr. Harpoon's hearing radius
+* INVESTIGATE -> PATROL - Mr. Harpoon collects an uncollected phone
+* INVESTIGATE -> CONFUSED - Mr. Harpoon reaches the origin of the sound but cannot find the phone
+* CONFUSED -> PATROL - Mr. Harpoon is stunned for a few moments before he continues to patrol
+* PATROL -> PURSUE - (Mr. Harpoon is in very close proximity to the player AND the player has at least one phone) OR (The player is in Mr. Harpoon's hearing radius to the player AND a phone the player is carrying a phone)
+* PURSUE -> PATROL - The player leaves Mr. Harpoon's targeting radius
+* PURSUE -> INVESTIGATE - Mr. Harpoon is distracted by another phone making a noise
 
 # Juice Spec
 ## Visual Tween
