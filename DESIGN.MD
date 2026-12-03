@@ -8,10 +8,10 @@ Mr. Harpoon
 ## States:
 ``` enum State { PATROL, INVESTIGATE, PURSUE, CONFUSED } ```
 
-PATROL: Mr. Harpoon wanders randomly around the school.
-INVESTIGATE: Mr. Harpoon moves towards an uncollected phone if he detects it
-PURSUE: Mr. Harpoon moves towards the player if he thinks the player has a phone
-CONFUSED: Mr. Harpoon is stunned temporarily if he cannot determine the origin of a phone noise
+* PATROL: Mr. Harpoon wanders randomly around the school.
+* INVESTIGATE: Mr. Harpoon moves towards an uncollected phone if he detects it
+* PURSUE: Mr. Harpoon moves towards the player if he thinks the player has a phone
+* CONFUSED: Mr. Harpoon is stunned temporarily if he cannot determine the origin of a phone noise
 
 ## Transitions:
 * PATROL -> INVESTIGATE - A phone buzzes within Mr. Harpoon's hearing radius
