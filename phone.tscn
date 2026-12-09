@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://phone.gd" id="1_phone"]
 [ext_resource type="AudioStream" path="res://placeholder_pickup_sound.wav" id="2_pickup"]
+[ext_resource type="AudioStream" path="res://placeholder_notification_sound.wav" id="3_notification"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_pickup"]
 radius = 24.0
@@ -21,4 +22,8 @@ color = Color(0.45, 0.8, 1, 1)
 
 [node name="PickupAudio" type="AudioStreamPlayer2D" parent="."]
 stream = ExtResource("2_pickup")
+volume_db = -5.0
+
+[node name="NotificationAudio" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("3_notification")
 volume_db = -5.0

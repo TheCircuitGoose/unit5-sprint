@@ -1,16 +1,52 @@
 extends Area2D
 
+signal notification_played
+
 @export var flight_duration: float = 0.45
 @export var flight_scale: float = 3.0
+@export_range(0.0, 0.01, 0.0001) var frequency: float = 0.001
 
 var _player_in_range: bool = false
 var _collecting: bool = false
+var _player: Node2D
+var _random := RandomNumberGenerator.new()
+var _wave_elapsed: float = 0.0
+var _wave_active: bool = false
+var _shake_tween: Tween
 
 @onready var pickup_audio: AudioStreamPlayer2D = $PickupAudio
+@onready var notification_audio: AudioStreamPlayer2D = $NotificationAudio
+@onready var phone_visual: ColorRect = $ColorRect
 
 func _ready() -> void:
+	_random.randomize()
+	add_to_group("phones")
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+
+func _physics_process(_delta: float) -> void:
+	if not _collecting and _random.randf() < frequency:
+		_play_notification()
+
+func _process(delta: float) -> void:
+	if not _wave_active:
+		return
+
+	_wave_elapsed += delta
+	_wave_active = _wave_elapsed < 0.6
+	queue_redraw()
+
+func _draw() -> void:
+	if not _wave_active:
+		return
+
+	for wave_index in 3:
+		var progress := (_wave_elapsed - wave_index * 0.16) / 0.28
+		if progress < 0.0 or progress > 1.0:
+			continue
+		var radius: float = lerp(6.0, 38.0, progress)
+		var wave_color := Color(0.45, 0.8, 1.0, 1.0 - progress)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, wave_color, 2.0, true)
 
 func _input(event: InputEvent) -> void:
 	if not _player_in_range or _collecting:
@@ -21,14 +57,48 @@ func _input(event: InputEvent) -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player"):
 		_player_in_range = true
+		_player = body
 
 func _on_body_exited(body: Node2D) -> void:
-	if body.is_in_group("player"):
+	if body == _player:
 		_player_in_range = false
+		_player = null
+
+func _play_notification() -> void:
+	notification_audio.play()
+	notification_played.emit()
+	_wave_elapsed = 0.0
+	_wave_active = true
+	queue_redraw()
+
+	if _shake_tween != null and _shake_tween.is_running():
+		_shake_tween.kill()
+	phone_visual.position = Vector2.ZERO
+	_shake_tween = create_tween()
+	_shake_tween.tween_property(phone_visual, "position", Vector2(-3.0, 0.0), 0.04)
+	_shake_tween.tween_property(phone_visual, "position", Vector2(3.0, 0.0), 0.08)
+	_shake_tween.tween_property(phone_visual, "position", Vector2.ZERO, 0.04)
+
+func is_available() -> bool:
+	return not _collecting
+
+func collect_by_harpoon() -> void:
+	if _collecting:
+		return
+	_collecting = true
+	set_deferred("monitoring", false)
+	pickup_audio.play()
+	var tween := create_tween()
+	var scale_tween := tween.tween_property(self, "scale", Vector2.ONE * flight_scale, flight_duration)
+	scale_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await tween.finished
+	queue_free()
 
 func _collect() -> void:
 	_collecting = true
 	set_deferred("monitoring", false)
+	if is_instance_valid(_player):
+		GameManager.collect_player_phone()
 	pickup_audio.play()
 
 	var viewport := get_viewport()

@@ -1,0 +1,46 @@
+[gd_scene format=3 uid="uid://yee2fsan1y2d"]
+
+[ext_resource type="Script" uid="uid://1ndwfjl3ww6o" path="res://harpoon.gd" id="1_harpoon"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ehd5l"]
+size = Vector2(32, 32)
+
+[sub_resource type="Gradient" id="Gradient_red"]
+colors = PackedColorArray(1, 0, 0, 1, 1, 0, 0, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_red"]
+gradient = SubResource("Gradient_red")
+width = 32
+height = 32
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hearing"]
+radius = 180.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_targeting"]
+radius = 240.0
+
+[node name="Harpoon" type="CharacterBody2D" unique_id=1632945316]
+collision_layer = 2
+script = ExtResource("1_harpoon")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1315861581]
+shape = SubResource("RectangleShape2D_ehd5l")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=676916181]
+texture_filter = 1
+texture = SubResource("GradientTexture2D_red")
+
+[node name="HearingArea" type="Area2D" parent="." unique_id=1134169762]
+collision_layer = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HearingArea" unique_id=1378727899]
+shape = SubResource("CircleShape2D_hearing")
+
+[node name="TargetingArea" type="Area2D" parent="."]
+collision_layer = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TargetingArea"]
+shape = SubResource("CircleShape2D_targeting")
+
+[node name="PlayerSight" type="RayCast2D" parent="."]
+collision_mask = 1
