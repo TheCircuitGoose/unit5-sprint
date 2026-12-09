@@ -1,3 +1,30 @@
 [gd_scene format=3 uid="uid://cytc5ynf6v4ny"]
 
+[ext_resource type="PackedScene" uid="uid://bo32utmy70waq" path="res://player.tscn" id="1_ig7tw"]
+[ext_resource type="Script" uid="uid://cr0m5benb5xin" path="res://main.gd" id="2_main"]
+[ext_resource type="PackedScene" path="res://phone.tscn" id="3_phone"]
+
 [node name="Node2D" type="Node2D" unique_id=1340784826]
+script = ExtResource("2_main")
+
+[node name="Player" parent="." unique_id=1396143607 instance=ExtResource("1_ig7tw")]
+
+[node name="Phone" parent="." unique_id=1225554555 instance=ExtResource("3_phone")]
+position = Vector2(585, 334)
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1602688336]
+visible = false
+
+[node name="RestartButton" type="Button" parent="CanvasLayer" unique_id=642298537]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -40.0
+offset_top = -16.0
+offset_right = 40.0
+offset_bottom = 16.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "Restart"
