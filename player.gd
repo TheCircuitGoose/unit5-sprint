@@ -13,6 +13,11 @@ func _ready() -> void:
 	sprite.frame = facing_index()
 
 func _physics_process(_delta: float) -> void:
+	if not GameManager.is_round_active:
+		velocity = Vector2.ZERO
+		GameManager.set_player_movement_mode(false, false)
+		return
+
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var is_sneaking := direction != Vector2.ZERO and Input.is_action_pressed("sneak")
 	var is_sprinting := direction != Vector2.ZERO and Input.is_action_pressed("sprint") and not is_sneaking

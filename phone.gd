@@ -23,9 +23,10 @@ func _ready() -> void:
 	add_to_group("phones")
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	GameManager.round_ended.connect(_on_round_ended)
 
 func _physics_process(_delta: float) -> void:
-	if not _collecting and _random.randf() < frequency:
+	if GameManager.is_round_active and not _collecting and _random.randf() < frequency:
 		_play_notification()
 
 func _process(delta: float) -> void:
@@ -65,6 +66,8 @@ func _on_body_exited(body: Node2D) -> void:
 		_player = null
 
 func _play_notification() -> void:
+	if not GameManager.is_round_active:
+		return
 	notification_audio.play()
 	notification_played.emit()
 	_wave_elapsed = 0.0
@@ -83,7 +86,7 @@ func is_available() -> bool:
 	return not _collecting
 
 func collect_by_harpoon() -> void:
-	if _collecting:
+	if not GameManager.is_round_active or _collecting:
 		return
 	_collecting = true
 	set_deferred("monitoring", false)
@@ -95,6 +98,8 @@ func collect_by_harpoon() -> void:
 	queue_free()
 
 func _collect() -> void:
+	if not GameManager.is_round_active:
+		return
 	_collecting = true
 	set_deferred("monitoring", false)
 	if is_instance_valid(_player):
@@ -111,3 +116,7 @@ func _collect() -> void:
 	scale_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await tween.finished
 	queue_free()
+
+func _on_round_ended(_won: bool) -> void:
+	notification_audio.stop()
+	pickup_audio.stop()

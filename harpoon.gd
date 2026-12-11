@@ -24,7 +24,9 @@ var _state_timer: float = 0.0
 var _wall_avoidance_timer: float = 0.0
 var _wall_avoidance_direction: Vector2 = Vector2.ZERO
 var _phone_signal_handlers: Dictionary = {}
+var _player_overlap_query := PhysicsShapeQueryParameters2D.new()
 
+@onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var hearing_area: Area2D = $HearingArea
 @onready var targeting_area: Area2D = $TargetingArea
 @onready var player_sight: RayCast2D = $PlayerSight
@@ -32,12 +34,20 @@ var _phone_signal_handlers: Dictionary = {}
 func _ready() -> void:
 	_random.randomize()
 	_choose_patrol_target()
+	_player_overlap_query.shape = collision_shape.shape
+	_player_overlap_query.collision_mask = 2
+	_player_overlap_query.collide_with_bodies = true
+	_player_overlap_query.collide_with_areas = false
 	targeting_area.body_entered.connect(_on_targeting_area_body_entered)
 	targeting_area.body_exited.connect(_on_targeting_area_body_exited)
 	hearing_area.area_entered.connect(_on_hearing_area_area_entered)
 	hearing_area.area_exited.connect(_on_hearing_area_area_exited)
 
 func _physics_process(delta: float) -> void:
+	if not GameManager.is_round_active:
+		velocity = Vector2.ZERO
+		return
+
 	_wall_avoidance_timer = maxf(0.0, _wall_avoidance_timer - delta)
 
 	if not is_instance_valid(player_target):
@@ -63,8 +73,19 @@ func _physics_process(delta: float) -> void:
 			_process_confused(delta)
 
 	move_and_slide()
-	if is_on_wall():
-		_handle_wall_collision()
+	if _player_overlaps_harpoon():
+		GameManager.end_round(false)
+		return
+
+	for collision_index in get_slide_collision_count():
+		var collision := get_slide_collision(collision_index)
+		if collision.get_collider() is StaticBody2D:
+			_handle_wall_collision(collision)
+			break
+
+func _player_overlaps_harpoon() -> bool:
+	_player_overlap_query.transform = collision_shape.global_transform
+	return not get_world_2d().direct_space_state.intersect_shape(_player_overlap_query, 1).is_empty()
 
 func _process_patrol() -> void:
 	_move_toward(_patrol_target, patrol_speed)
@@ -121,19 +142,17 @@ func _quantize_direction(direction: Vector2) -> Vector2:
 	var direction_index := roundi(direction.angle() / DIRECTION_STEP)
 	return Vector2.RIGHT.rotated(direction_index * DIRECTION_STEP)
 
-func _handle_wall_collision() -> void:
+func _handle_wall_collision(collision: KinematicCollision2D) -> void:
 	if current_state == State.CONFUSED:
-		return
-
-	var collision := get_last_slide_collision()
-	if collision == null:
 		return
 
 	if current_state == State.PATROL:
 		_choose_patrol_target()
 		_movement_target = _patrol_target
 
-	var normal: Vector2 = collision.get_normal()
+	_set_wall_avoidance(collision.get_normal())
+
+func _set_wall_avoidance(normal: Vector2) -> void:
 	var desired_direction := _quantize_direction(global_position.direction_to(_movement_target))
 	var best_direction := _quantize_direction(normal)
 	var best_alignment := -2.0

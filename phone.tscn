@@ -8,6 +8,7 @@
 radius = 24.0
 
 [node name="Phone" type="Area2D"]
+collision_mask = 2
 script = ExtResource("1_phone")
 
 [node name="PickupRange" type="CollisionShape2D" parent="."]
