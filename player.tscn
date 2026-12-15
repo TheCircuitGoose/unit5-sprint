@@ -4,18 +4,34 @@
 [ext_resource type="Texture2D" uid="uid://duai7db1ot0ef" path="res://placeholder_directional_sprite.png" id="2_sprite"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_2nk0q"]
-size = Vector2(16, 16)
+size = Vector2(24, 24)
 
 [node name="Player" type="CharacterBody2D" unique_id=1396143607]
 collision_layer = 2
-collision_mask = 1
 script = ExtResource("1_4flbx")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1505607662]
 shape = SubResource("RectangleShape2D_2nk0q")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1334750100]
+visible = false
 texture_filter = 1
+scale = Vector2(2, 2)
 texture = ExtResource("2_sprite")
 hframes = 4
 vframes = 2
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=92735053]
+limit_left = 0
+limit_top = 0
+limit_right = 1440
+limit_bottom = 960
+position_smoothing_enabled = true
+position_smoothing_speed = 1.0
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=706763795]
+offset_left = -12.0
+offset_top = -12.0
+offset_right = 12.0
+offset_bottom = 12.0
+color = Color(0.16233149, 0.38035366, 0.59982055, 1)

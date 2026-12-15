@@ -26,7 +26,12 @@ func _ready() -> void:
 	GameManager.round_ended.connect(_on_round_ended)
 
 func _physics_process(_delta: float) -> void:
-	if GameManager.is_round_active and not _collecting and _random.randf() < frequency:
+	if not GameManager.is_round_active or _collecting:
+		return
+	if not _is_on_screen():
+		notification_audio.stop()
+		return
+	if _random.randf() < frequency:
 		_play_notification()
 
 func _process(delta: float) -> void:
@@ -66,7 +71,7 @@ func _on_body_exited(body: Node2D) -> void:
 		_player = null
 
 func _play_notification() -> void:
-	if not GameManager.is_round_active:
+	if not GameManager.is_round_active or not _is_on_screen():
 		return
 	notification_audio.play()
 	notification_played.emit()
@@ -81,6 +86,11 @@ func _play_notification() -> void:
 	_shake_tween.tween_property(phone_visual, "position", Vector2(-3.0, 0.0), 0.04)
 	_shake_tween.tween_property(phone_visual, "position", Vector2(3.0, 0.0), 0.08)
 	_shake_tween.tween_property(phone_visual, "position", Vector2.ZERO, 0.04)
+
+func _is_on_screen() -> bool:
+	var viewport := get_viewport()
+	var screen_position := viewport.get_canvas_transform() * global_position
+	return viewport.get_visible_rect().has_point(screen_position)
 
 func is_available() -> bool:
 	return not _collecting

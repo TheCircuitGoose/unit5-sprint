@@ -1,20 +1,21 @@
 extends Node
 
-signal player_movement_mode_changed(is_sprinting: bool, is_sneaking: bool)
+signal player_sprinting_changed(is_sprinting: bool)
 signal player_phone_count_changed(phone_count: int)
 signal time_updated(seconds_left: int)
 signal round_ended(won: bool)
+signal harpoon_pursuit_started
 
 var is_player_sprinting: bool = false
-var is_player_sneaking: bool = false
 var player_phone_count: int = 0
 var one_star_goal: int = 4
 var two_star_goal: int = 7
-var three_star_goal: int = 9
+var three_star_goal: int = 10
 var stars_earned: int = 0
-var round_duration_seconds: int = 120
-var time_left: int = 120
+var round_duration_seconds: int = 60
+var time_left: int = 60
 var is_round_active: bool = false
+var _has_selected_round: bool = false
 
 var _round_timer: Timer
 
@@ -47,6 +48,10 @@ func _start_round_for_scene(scene: Node) -> void:
 		is_round_active = false
 		return
 
+	if _has_selected_round:
+		start_round(round_duration_seconds, one_star_goal, two_star_goal, three_star_goal)
+		return
+
 	var duration_seconds := int(scene.get_meta("round_duration_seconds"))
 	var one_star_threshold := int(scene.get_meta("one_star_goal"))
 	var two_star_threshold := int(scene.get_meta("two_star_goal"))
@@ -70,15 +75,15 @@ func start_round(duration_seconds: int, one_star_threshold: int, two_star_thresh
 	one_star_goal = one_star_threshold
 	two_star_goal = two_star_threshold
 	three_star_goal = three_star_threshold
+	_has_selected_round = true
 	player_phone_count = 0
 	stars_earned = 0
 	time_left = round_duration_seconds
 	is_player_sprinting = false
-	is_player_sneaking = false
 	is_round_active = true
 	player_phone_count_changed.emit(player_phone_count)
 	time_updated.emit(time_left)
-	player_movement_mode_changed.emit(false, false)
+	player_sprinting_changed.emit(false)
 	_round_timer.start()
 
 func _on_round_timer_timeout() -> void:
@@ -116,10 +121,19 @@ func reset_game() -> void:
 		three_star_goal
 	)
 
-func set_player_movement_mode(sprinting: bool, sneaking: bool) -> void:
-	if is_player_sprinting == sprinting and is_player_sneaking == sneaking:
+func set_player_sprinting(sprinting: bool) -> void:
+	if is_player_sprinting == sprinting:
 		return
 
 	is_player_sprinting = sprinting
-	is_player_sneaking = sneaking
-	player_movement_mode_changed.emit(sprinting, sneaking)
+	player_sprinting_changed.emit(sprinting)
+
+func configure_round(duration_seconds: int, one_star_threshold: int, two_star_threshold: int, three_star_threshold: int) -> void:
+	round_duration_seconds = duration_seconds
+	one_star_goal = one_star_threshold
+	two_star_goal = two_star_threshold
+	three_star_goal = three_star_threshold
+	_has_selected_round = true
+
+func notify_harpoon_pursuit_started() -> void:
+	harpoon_pursuit_started.emit()

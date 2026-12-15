@@ -1,0 +1,64 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://title_screen.gd" id="1_title"]
+[ext_resource type="PackedScene" path="res://title_room.tscn" id="2_room"]
+
+[node name="TitleScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title")
+
+[node name="BackgroundRoom" parent="." instance=ExtResource("2_room")]
+
+[node name="WhiteWash" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.62)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Menu" type="VBoxContainer" parent="CenterContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/Menu"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+text = "HALLWAY HUSTLE"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="CenterContainer/Menu"]
+layout_mode = 2
+text = "Choose your round"
+horizontal_alignment = 1
+
+[node name="OneMinuteButton" type="Button" parent="CenterContainer/Menu"]
+custom_minimum_size = Vector2(270, 44)
+layout_mode = 2
+text = "1 Minute Round"
+
+[node name="TwoMinuteButton" type="Button" parent="CenterContainer/Menu"]
+custom_minimum_size = Vector2(270, 44)
+layout_mode = 2
+text = "2 Minute Round"
+
+[node name="ThreeMinuteButton" type="Button" parent="CenterContainer/Menu"]
+custom_minimum_size = Vector2(270, 44)
+layout_mode = 2
+text = "3 Minute Round"

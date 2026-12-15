@@ -1,0 +1,39 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://title_room.gd" id="1_room"]
+[ext_resource type="TileSet" path="res://wall_tileset.tres" id="2_tiles"]
+
+[node name="TitleRoom" type="Node2D"]
+script = ExtResource("1_room")
+
+[node name="TileMapLayer" type="TileMapLayer" parent="."]
+tile_set = ExtResource("2_tiles")
+
+[node name="PatrolWaypoints" type="Node2D" parent="."]
+
+[node name="Waypoint01" type="Marker2D" parent="PatrolWaypoints"]
+position = Vector2(120, 120)
+
+[node name="Waypoint02" type="Marker2D" parent="PatrolWaypoints"]
+position = Vector2(360, 120)
+
+[node name="Waypoint03" type="Marker2D" parent="PatrolWaypoints"]
+position = Vector2(600, 120)
+
+[node name="Waypoint04" type="Marker2D" parent="PatrolWaypoints"]
+position = Vector2(120, 248)
+
+[node name="Waypoint05" type="Marker2D" parent="PatrolWaypoints"]
+position = Vector2(360, 248)
+
+[node name="Waypoint06" type="Marker2D" parent="PatrolWaypoints"]
+position = Vector2(600, 248)
+
+[node name="Waypoint07" type="Marker2D" parent="PatrolWaypoints"]
+position = Vector2(120, 392)
+
+[node name="Waypoint08" type="Marker2D" parent="PatrolWaypoints"]
+position = Vector2(360, 392)
+
+[node name="Waypoint09" type="Marker2D" parent="PatrolWaypoints"]
+position = Vector2(600, 392)

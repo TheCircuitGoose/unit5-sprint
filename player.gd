@@ -1,8 +1,7 @@
 extends CharacterBody2D
 
-@export var speed: float = 90.0
-@export var sprint_speed: float = 150.0
-@export var sneak_speed: float = 45.0
+@export var speed: float = 60.0
+@export var sprint_speed: float = 90.0
 
 var facing: float = PI / 2.0 # last facing direction, starts down
 
@@ -15,19 +14,16 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	if not GameManager.is_round_active:
 		velocity = Vector2.ZERO
-		GameManager.set_player_movement_mode(false, false)
+		GameManager.set_player_sprinting(false)
 		return
 
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var is_sneaking := direction != Vector2.ZERO and Input.is_action_pressed("sneak")
-	var is_sprinting := direction != Vector2.ZERO and Input.is_action_pressed("sprint") and not is_sneaking
-	GameManager.set_player_movement_mode(is_sprinting, is_sneaking)
+	var is_sprinting := direction != Vector2.ZERO and Input.is_action_pressed("sprint")
+	GameManager.set_player_sprinting(is_sprinting)
 
 	var current_speed := speed
 	if is_sprinting:
 		current_speed = sprint_speed
-	if is_sneaking:
-		current_speed = sneak_speed
 	velocity = (direction * current_speed).limit_length(current_speed)
 	move_and_slide()
 	

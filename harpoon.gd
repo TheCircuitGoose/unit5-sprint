@@ -3,14 +3,15 @@ extends CharacterBody2D
 enum State { PATROL, INVESTIGATE, PURSUE, CONFUSED }
 
 const DIRECTION_STEP: float = PI / 4.0
+const NAVIGATION_CLEARANCE_CELLS: int = 1
 
 @export_range(0.0, 300.0, 1.0) var patrol_speed: float = 55.0
 @export_range(0.0, 300.0, 1.0) var investigate_speed: float = 75.0
 @export_range(0.0, 300.0, 1.0) var pursue_speed: float = 95.0
-@export_range(1.0, 300.0, 1.0) var patrol_step: float = 80.0
 @export_range(0.0, 5.0, 0.05) var wall_avoidance_time: float = 0.45
 @export_range(0.1, 30.0, 0.1) var investigate_timeout: float = 5.0
 @export_range(0.1, 10.0, 0.1) var confused_time: float = 2.5
+@export var preview_mode: bool = false
 
 var current_state: State = State.PATROL
 var player_target: Node2D
@@ -18,14 +19,22 @@ var phone_target: Area2D
 
 var _random := RandomNumberGenerator.new()
 var _patrol_target: Vector2
+var _patrol_waypoints: Array[Vector2] = []
+var _last_patrol_waypoint: int = -1
 var _investigate_position: Vector2
 var _movement_target: Vector2
 var _state_timer: float = 0.0
 var _wall_avoidance_timer: float = 0.0
 var _wall_avoidance_direction: Vector2 = Vector2.ZERO
+var _navigation_grid := AStarGrid2D.new()
+var _navigation_path: Array[Vector2i] = []
+var _navigation_path_index: int = 0
+var _navigation_target_cell := Vector2i(-1, -1)
 var _phone_signal_handlers: Dictionary = {}
 var _player_overlap_query := PhysicsShapeQueryParameters2D.new()
 
+@onready var navigation_layer: TileMapLayer = get_parent().get_node("TileMapLayer")
+@onready var waypoint_root: Node2D = get_parent().get_node("PatrolWaypoints")
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var hearing_area: Area2D = $HearingArea
 @onready var targeting_area: Area2D = $TargetingArea
@@ -33,7 +42,19 @@ var _player_overlap_query := PhysicsShapeQueryParameters2D.new()
 
 func _ready() -> void:
 	_random.randomize()
-	_choose_patrol_target()
+	_build_navigation_grid()
+	for waypoint in waypoint_root.get_children():
+		if not waypoint is Marker2D:
+			continue
+		var cell := _nearest_walkable_cell(_world_to_cell(waypoint.global_position))
+		if cell.x < 0:
+			push_error("Harpoon patrol waypoint has no reachable floor nearby: " + waypoint.name)
+			continue
+		_patrol_waypoints.append(_cell_to_world(cell))
+	if _patrol_waypoints.is_empty():
+		push_error("Harpoon has no walkable patrol waypoints.")
+	else:
+		_choose_patrol_target()
 	_player_overlap_query.shape = collision_shape.shape
 	_player_overlap_query.collision_mask = 2
 	_player_overlap_query.collide_with_bodies = true
@@ -44,42 +65,45 @@ func _ready() -> void:
 	hearing_area.area_exited.connect(_on_hearing_area_area_exited)
 
 func _physics_process(delta: float) -> void:
-	if not GameManager.is_round_active:
+	if not GameManager.is_round_active and not preview_mode:
 		velocity = Vector2.ZERO
 		return
 
 	_wall_avoidance_timer = maxf(0.0, _wall_avoidance_timer - delta)
 
-	if not is_instance_valid(player_target):
-		player_target = null
-	if not is_instance_valid(phone_target):
-		phone_target = null
-
-	if current_state == State.PATROL and _can_see_player():
-		_transition_to(State.PURSUE)
-	elif current_state == State.PURSUE and not _can_see_player():
-		if not _player_in_targeting_range():
+	if preview_mode:
+		_process_patrol()
+	else:
+		if not is_instance_valid(player_target):
 			player_target = null
-		_transition_to(State.PATROL)
+		if not is_instance_valid(phone_target):
+			phone_target = null
 
-	match current_state:
-		State.PATROL:
-			_process_patrol()
-		State.INVESTIGATE:
-			_process_investigate(delta)
-		State.PURSUE:
-			_process_pursue()
-		State.CONFUSED:
-			_process_confused(delta)
+		if current_state == State.PATROL and _can_see_player():
+			_transition_to(State.PURSUE)
+		elif current_state == State.PURSUE and not _can_see_player():
+			if not _player_in_targeting_range():
+				player_target = null
+			_transition_to(State.PATROL)
+
+		match current_state:
+			State.PATROL:
+				_process_patrol()
+			State.INVESTIGATE:
+				_process_investigate(delta)
+			State.PURSUE:
+				_process_pursue()
+			State.CONFUSED:
+				_process_confused(delta)
 
 	move_and_slide()
-	if _player_overlaps_harpoon():
+	if not preview_mode and _player_overlaps_harpoon():
 		GameManager.end_round(false)
 		return
 
 	for collision_index in get_slide_collision_count():
 		var collision := get_slide_collision(collision_index)
-		if collision.get_collider() is StaticBody2D:
+		if collision.get_collider() is StaticBody2D or collision.get_collider() is TileMapLayer:
 			_handle_wall_collision(collision)
 			break
 
@@ -88,9 +112,12 @@ func _player_overlaps_harpoon() -> bool:
 	return not get_world_2d().direct_space_state.intersect_shape(_player_overlap_query, 1).is_empty()
 
 func _process_patrol() -> void:
-	_move_toward(_patrol_target, patrol_speed)
+	if _patrol_waypoints.is_empty():
+		velocity = Vector2.ZERO
+		return
 	if global_position.distance_to(_patrol_target) <= 8.0:
 		_choose_patrol_target()
+	_move_toward(_patrol_target, patrol_speed)
 
 func _process_investigate(delta: float) -> void:
 	if _is_phone_available(phone_target):
@@ -126,15 +153,119 @@ func _process_confused(delta: float) -> void:
 
 func _move_toward(target: Vector2, speed: float) -> void:
 	_movement_target = target
-	var direction := _quantize_direction(global_position.direction_to(target))
+	var direction := _path_direction_to(target)
 	if _wall_avoidance_timer > 0.0:
 		direction = _wall_avoidance_direction
 	velocity = direction * speed
 
 func _choose_patrol_target() -> void:
-	var direction_index := _random.randi_range(0, 7)
-	var direction := Vector2.RIGHT.rotated(direction_index * DIRECTION_STEP)
-	_patrol_target = global_position + direction * patrol_step
+	if _patrol_waypoints.is_empty():
+		push_error("Harpoon has no patrol waypoint to select.")
+		return
+
+	var target_index := -1
+	if preview_mode:
+		target_index = _random.randi_range(0, _patrol_waypoints.size() - 1)
+		if _patrol_waypoints.size() > 1 and target_index == _last_patrol_waypoint:
+			target_index = (target_index + 1 + _random.randi_range(0, _patrol_waypoints.size() - 2)) % _patrol_waypoints.size()
+	else:
+		var player := get_tree().get_first_node_in_group("player") as Node2D
+		if not is_instance_valid(player):
+			push_error("Harpoon cannot find the player to select a patrol waypoint.")
+			return
+
+		var nearest_distance := INF
+		for index in _patrol_waypoints.size():
+			if index == _last_patrol_waypoint and _patrol_waypoints.size() > 1:
+				continue
+			var distance := player.global_position.distance_squared_to(_patrol_waypoints[index])
+			if distance < nearest_distance:
+				target_index = index
+				nearest_distance = distance
+
+	if target_index < 0:
+		push_error("Harpoon has no patrol waypoint to select.")
+		return
+
+	var target := _patrol_waypoints[target_index]
+	var target_cell := _world_to_cell(target)
+	var path := _navigation_grid.get_id_path(_world_to_cell(global_position), target_cell)
+	if path.is_empty():
+		push_error("Harpoon cannot reach the selected patrol waypoint.")
+		return
+	_patrol_target = target
+	_last_patrol_waypoint = target_index
+	_set_navigation_path(path, target_cell)
+
+func _build_navigation_grid() -> void:
+	_navigation_grid.region = navigation_layer.get_used_rect()
+	_navigation_grid.cell_size = navigation_layer.tile_set.tile_size
+	_navigation_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_navigation_grid.update()
+
+	for cell in navigation_layer.get_used_cells():
+		var tile_data := navigation_layer.get_cell_tile_data(cell)
+		if tile_data == null or tile_data.get_collision_polygons_count(0) == 0:
+			continue
+		for x in range(-NAVIGATION_CLEARANCE_CELLS, NAVIGATION_CLEARANCE_CELLS + 1):
+			for y in range(-NAVIGATION_CLEARANCE_CELLS, NAVIGATION_CLEARANCE_CELLS + 1):
+				var blocked_cell := cell + Vector2i(x, y)
+				if navigation_layer.get_used_rect().has_point(blocked_cell):
+					_navigation_grid.set_point_solid(blocked_cell)
+
+func _path_direction_to(target: Vector2) -> Vector2:
+	var current_cell := _world_to_cell(global_position)
+	var target_cell := _world_to_cell(target)
+	if current_cell == target_cell:
+		_clear_navigation_path()
+		return _quantize_direction(global_position.direction_to(target))
+
+	if target_cell != _navigation_target_cell or _navigation_path.is_empty():
+		var path := _navigation_grid.get_id_path(current_cell, target_cell)
+		_set_navigation_path(path, target_cell)
+
+	if _navigation_path.size() < 2:
+		return _quantize_direction(global_position.direction_to(target))
+
+	while _navigation_path_index < _navigation_path.size():
+		var waypoint := _cell_to_world(_navigation_path[_navigation_path_index])
+		if global_position.distance_to(waypoint) > 5.0:
+			return _quantize_direction(global_position.direction_to(waypoint))
+		_navigation_path_index += 1
+
+	return _quantize_direction(global_position.direction_to(target))
+
+func _set_navigation_path(path: Array[Vector2i], target_cell: Vector2i) -> void:
+	_navigation_path = path
+	_navigation_path_index = 1
+	_navigation_target_cell = target_cell
+
+func _clear_navigation_path() -> void:
+	_navigation_path.clear()
+	_navigation_path_index = 0
+	_navigation_target_cell = Vector2i(-1, -1)
+
+func _world_to_cell(position: Vector2) -> Vector2i:
+	return navigation_layer.local_to_map(navigation_layer.to_local(position))
+
+func _nearest_walkable_cell(origin: Vector2i) -> Vector2i:
+	var used_rect := navigation_layer.get_used_rect()
+	var start := _world_to_cell(global_position)
+	var max_radius := maxi(used_rect.size.x, used_rect.size.y)
+	for radius in max_radius:
+		for y in range(origin.y - radius, origin.y + radius + 1):
+			for x in range(origin.x - radius, origin.x + radius + 1):
+				if absi(x - origin.x) != radius and absi(y - origin.y) != radius:
+					continue
+				var cell := Vector2i(x, y)
+				if not used_rect.has_point(cell) or _navigation_grid.is_point_solid(cell):
+					continue
+				if not _navigation_grid.get_id_path(start, cell).is_empty():
+					return cell
+	return Vector2i(-1, -1)
+
+func _cell_to_world(cell: Vector2i) -> Vector2:
+	return navigation_layer.to_global(navigation_layer.map_to_local(cell))
 
 func _quantize_direction(direction: Vector2) -> Vector2:
 	if direction.is_zero_approx():
@@ -146,8 +277,8 @@ func _handle_wall_collision(collision: KinematicCollision2D) -> void:
 	if current_state == State.CONFUSED:
 		return
 
+	_clear_navigation_path()
 	if current_state == State.PATROL:
-		_choose_patrol_target()
 		_movement_target = _patrol_target
 
 	_set_wall_avoidance(collision.get_normal())
@@ -185,7 +316,11 @@ func _can_see_player() -> bool:
 func _transition_to(next_state: State) -> void:
 	if current_state == next_state:
 		return
+	if current_state == State.PATROL:
+		_last_patrol_waypoint = -1
 	current_state = next_state
+	if current_state == State.PURSUE:
+		GameManager.notify_harpoon_pursuit_started()
 	match current_state:
 		State.PATROL:
 			_choose_patrol_target()
