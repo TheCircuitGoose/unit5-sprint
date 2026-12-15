@@ -12,6 +12,7 @@ extends CanvasLayer
 @onready var title_button: Button = $EndOverlay/Panel/TitleButton
 
 var _pursuit_tween: Tween
+var _end_zoom_tween: Tween
 
 func _ready() -> void:
 	GameManager.player_phone_count_changed.connect(_on_player_phone_count_changed)
@@ -53,17 +54,43 @@ func _on_round_ended(won: bool) -> void:
 	end_title_label.text = "YOU WON!" if won else "YOU LOST!"
 	final_score_label.text = "Phones collected: %d" % GameManager.player_phone_count
 	stars_earned_label.text = _star_display(GameManager.stars_earned) if won else ""
-	end_overlay.visible = true
+	pursuit_border.visible = false
+	_zoom_to_player()
 
 func _on_harpoon_pursuit_started() -> void:
 	if _pursuit_tween != null and _pursuit_tween.is_running():
 		_pursuit_tween.kill()
 	pursuit_border.visible = true
-	pursuit_border.modulate.a = 1.0
-	_pursuit_tween = create_tween().set_loops(3)
-	_pursuit_tween.tween_property(pursuit_border, "modulate:a", 0.1, 0.25)
-	_pursuit_tween.tween_property(pursuit_border, "modulate:a", 1.0, 0.25)
+	pursuit_border.modulate.a = 0.0
+	_pursuit_tween = create_tween()
+	_pursuit_tween.tween_property(pursuit_border, "modulate:a", 1.0, 0.12)
+	_pursuit_tween.tween_property(pursuit_border, "modulate:a", 0.0, 0.55)
 	_pursuit_tween.finished.connect(func() -> void: pursuit_border.visible = false)
+
+func _zoom_to_player() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var camera := player.get_node_or_null("Camera2D") as Camera2D if is_instance_valid(player) else null
+	if not is_instance_valid(player) or not is_instance_valid(camera):
+		push_error("Cannot zoom to the player when the round ends: player camera is missing.")
+		end_overlay.visible = true
+		return
+
+	camera.position_smoothing_enabled = false
+	camera.limit_enabled = false
+	if _end_zoom_tween != null and _end_zoom_tween.is_running():
+		_end_zoom_tween.kill()
+	_end_zoom_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_end_zoom_tween.tween_method(
+		_update_end_camera.bind(camera, camera.global_position, player.global_position, camera.zoom),
+		0.0,
+		1.0,
+		5.0
+	)
+	_end_zoom_tween.finished.connect(func() -> void: end_overlay.visible = true)
+
+func _update_end_camera(progress: float, camera: Camera2D, start_position: Vector2, target_position: Vector2, start_zoom: Vector2) -> void:
+	camera.global_position = start_position.lerp(target_position, progress)
+	camera.zoom = start_zoom.lerp(Vector2(2.4, 2.4), progress)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("restart"):

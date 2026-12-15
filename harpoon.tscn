@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://yee2fsan1y2d"]
 
 [ext_resource type="Script" uid="uid://1ndwfjl3ww6o" path="res://harpoon.gd" id="1_harpoon"]
+[ext_resource type="AudioStream" path="res://placeholder_danger_sound.wav" id="2_danger"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ehd5l"]
 size = Vector2(32, 32)
@@ -32,6 +33,7 @@ texture = SubResource("GradientTexture2D_red")
 
 [node name="HearingArea" type="Area2D" parent="." unique_id=1134169762]
 collision_layer = 0
+collision_mask = 3
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HearingArea" unique_id=1378727899]
 shape = SubResource("CircleShape2D_hearing")
@@ -45,3 +47,7 @@ shape = SubResource("CircleShape2D_targeting")
 
 [node name="PlayerSight" type="RayCast2D" parent="." unique_id=1384331859]
 collision_mask = 3
+
+[node name="DangerAudio" type="AudioStreamPlayer" parent="." unique_id=1466631243]
+stream = ExtResource("2_danger")
+volume_db = -6.0

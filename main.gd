@@ -3,8 +3,7 @@ extends Node2D
 const PHONE_SCENE: PackedScene = preload("res://phone.tscn")
 const PHONE_SPAWN_MARGIN: float = 24.0
 
-@export_range(1, 100, 1) var phone_spawn_count: int = 10
-@export_range(0, 100, 1) var starting_phone_count: int = 5
+@export_range(1, 100, 1) var starting_phone_count: int = 10
 
 var _random := RandomNumberGenerator.new()
 
@@ -16,18 +15,17 @@ func _ready() -> void:
 	for _phone_index in starting_phone_count:
 		place_phone()
 
-	var round_duration := float(GameManager.round_duration_seconds)
-	for _spawn_index in phone_spawn_count:
-		get_tree().create_timer(_random.randf_range(0.0, round_duration)).timeout.connect(_spawn_phone_if_active)
-
-func place_phone() -> void:
+func place_phone(excluded_rid: RID = RID()) -> void:
 	var phone := PHONE_SCENE.instantiate() as Area2D
+	phone.picked_up.connect(_on_phone_picked_up.bind(phone))
 	var pickup_shape := phone.get_node("PickupRange") as CollisionShape2D
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = pickup_shape.shape
 	query.collision_mask = 7
 	query.collide_with_bodies = true
 	query.collide_with_areas = true
+	if excluded_rid.is_valid():
+		query.exclude = [excluded_rid]
 
 	var spawn_position: Vector2
 	while true:
@@ -48,6 +46,10 @@ func place_phone() -> void:
 	add_child(phone)
 	phone.global_position = spawn_position
 
-func _spawn_phone_if_active() -> void:
+func _on_phone_picked_up(phone: Area2D) -> void:
+	_replace_phone.call_deferred(phone.get_rid())
+
+func _replace_phone(excluded_rid: RID) -> void:
+	await get_tree().physics_frame
 	if GameManager.is_round_active:
-		place_phone()
+		place_phone(excluded_rid)

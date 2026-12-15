@@ -12,6 +12,7 @@ const NAVIGATION_CLEARANCE_CELLS: int = 1
 @export_range(0.1, 30.0, 0.1) var investigate_timeout: float = 5.0
 @export_range(0.1, 10.0, 0.1) var confused_time: float = 2.5
 @export var preview_mode: bool = false
+@export_range(0.1, 10.0, 0.1) var sprint_pursuit_memory: float = 3.0
 
 var current_state: State = State.PATROL
 var player_target: Node2D
@@ -24,6 +25,8 @@ var _last_patrol_waypoint: int = -1
 var _investigate_position: Vector2
 var _movement_target: Vector2
 var _state_timer: float = 0.0
+var _sprint_pursuit_timer: float = 0.0
+var _pursuit_has_seen_player: bool = false
 var _wall_avoidance_timer: float = 0.0
 var _wall_avoidance_direction: Vector2 = Vector2.ZERO
 var _navigation_grid := AStarGrid2D.new()
@@ -39,6 +42,7 @@ var _player_overlap_query := PhysicsShapeQueryParameters2D.new()
 @onready var hearing_area: Area2D = $HearingArea
 @onready var targeting_area: Area2D = $TargetingArea
 @onready var player_sight: RayCast2D = $PlayerSight
+@onready var danger_audio: AudioStreamPlayer = $DangerAudio
 
 func _ready() -> void:
 	_random.randomize()
@@ -79,12 +83,8 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(phone_target):
 			phone_target = null
 
-		if current_state == State.PATROL and _can_see_player():
+		if current_state == State.PATROL and (_can_see_player() or _player_is_sprinting_in_range()):
 			_transition_to(State.PURSUE)
-		elif current_state == State.PURSUE and not _can_see_player():
-			if not _player_in_targeting_range():
-				player_target = null
-			_transition_to(State.PATROL)
 
 		match current_state:
 			State.PATROL:
@@ -92,7 +92,7 @@ func _physics_process(delta: float) -> void:
 			State.INVESTIGATE:
 				_process_investigate(delta)
 			State.PURSUE:
-				_process_pursue()
+				_process_pursue(delta)
 			State.CONFUSED:
 				_process_confused(delta)
 
@@ -139,11 +139,34 @@ func _process_investigate(delta: float) -> void:
 	if _state_timer <= 0.0:
 		_transition_to(State.CONFUSED)
 
-func _process_pursue() -> void:
+func _process_pursue(delta: float) -> void:
 	if not is_instance_valid(player_target):
 		_transition_to(State.PATROL)
 		return
+
+	var can_see_player := _can_see_player()
+	if can_see_player:
+		_pursuit_has_seen_player = true
+	elif _pursuit_has_seen_player:
+		_transition_to(State.PATROL)
+		return
+
+	if GameManager.is_player_sprinting:
+		_sprint_pursuit_timer = sprint_pursuit_memory
+	elif not can_see_player:
+		_sprint_pursuit_timer = maxf(0.0, _sprint_pursuit_timer - delta)
+		if _sprint_pursuit_timer == 0.0:
+			_transition_to(State.PATROL)
+			return
+
 	_move_toward(player_target.global_position, pursue_speed)
+
+func _player_is_sprinting_in_range() -> bool:
+	return (
+		GameManager.is_player_sprinting
+		and is_instance_valid(player_target)
+		and hearing_area.overlaps_body(player_target)
+	)
 
 func _process_confused(delta: float) -> void:
 	velocity = Vector2.ZERO
@@ -306,7 +329,7 @@ func _is_phone_available(phone: Area2D) -> bool:
 	return is_instance_valid(phone) and phone.has_method("is_available") and bool(phone.call("is_available"))
 
 func _can_see_player() -> bool:
-	if not _player_in_targeting_range():
+	if not is_instance_valid(player_target):
 		return false
 
 	player_sight.target_position = player_sight.to_local(player_target.global_position)
@@ -320,7 +343,15 @@ func _transition_to(next_state: State) -> void:
 		_last_patrol_waypoint = -1
 	current_state = next_state
 	if current_state == State.PURSUE:
+		_sprint_pursuit_timer = sprint_pursuit_memory if GameManager.is_player_sprinting else 0.0
+		_pursuit_has_seen_player = false
 		GameManager.notify_harpoon_pursuit_started()
+		danger_audio.play()
+	elif next_state == State.PATROL:
+		_sprint_pursuit_timer = 0.0
+		_pursuit_has_seen_player = false
+		if not _player_in_targeting_range():
+			player_target = null
 	match current_state:
 		State.PATROL:
 			_choose_patrol_target()
@@ -336,9 +367,8 @@ func _on_targeting_area_body_entered(body: Node2D) -> void:
 
 func _on_targeting_area_body_exited(body: Node2D) -> void:
 	if body == player_target:
-		player_target = null
-		if current_state == State.PURSUE:
-			_transition_to(State.PATROL)
+		if current_state != State.PURSUE:
+			player_target = null
 
 func _on_hearing_area_area_entered(area: Area2D) -> void:
 	if not area.is_in_group("phones") or not area.has_signal("notification_played"):

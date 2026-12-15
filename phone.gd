@@ -1,6 +1,7 @@
 extends Area2D
 
 signal notification_played
+signal picked_up
 
 @export var flight_duration: float = 0.45
 @export var flight_scale: float = 3.0
@@ -100,6 +101,7 @@ func collect_by_harpoon() -> void:
 		return
 	_collecting = true
 	set_deferred("monitoring", false)
+	picked_up.emit()
 	pickup_audio.play()
 	var tween := create_tween()
 	var scale_tween := tween.tween_property(self, "scale", Vector2.ONE * flight_scale, flight_duration)
@@ -112,6 +114,7 @@ func _collect() -> void:
 		return
 	_collecting = true
 	set_deferred("monitoring", false)
+	picked_up.emit()
 	if is_instance_valid(_player):
 		GameManager.collect_player_phone()
 	pickup_audio.play()

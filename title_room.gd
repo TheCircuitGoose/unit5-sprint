@@ -1,17 +1,12 @@
 extends Node2D
 
-const ROOM_SIZE := Vector2i(45, 30)
-const FLOOR_TILE := Vector2i(1, 1)
 const PHONE_SCENE: PackedScene = preload("res://phone.tscn")
 const HARPOON_SCENE: PackedScene = preload("res://harpoon.tscn")
 
 var _random := RandomNumberGenerator.new()
 
-@onready var tilemap: TileMapLayer = $TileMapLayer
-
 func _ready() -> void:
 	_random.randomize()
-	_build_room()
 
 	var harpoon := HARPOON_SCENE.instantiate() as CharacterBody2D
 	harpoon.set("preview_mode", true)
@@ -22,25 +17,6 @@ func _ready() -> void:
 	for _phone_index in 5:
 		_place_phone()
 		await get_tree().physics_frame
-
-func _build_room() -> void:
-	for y in ROOM_SIZE.y:
-		for x in ROOM_SIZE.x:
-			var atlas := FLOOR_TILE
-			if y == 0:
-				atlas = Vector2i(1 + x % 2, 0)
-			elif y == ROOM_SIZE.y - 1:
-				atlas = Vector2i(1 + x % 2, 4)
-			elif x == 0:
-				atlas = Vector2i(0, 1 + y % 3)
-			elif x == ROOM_SIZE.x - 1:
-				atlas = Vector2i(3, 1 + y % 3)
-			tilemap.set_cell(Vector2i(x, y), 0, atlas)
-
-	for x in range(11, 17):
-		tilemap.set_cell(Vector2i(x, 11), 0, Vector2i(1, 0))
-	for y in range(8, 13):
-		tilemap.set_cell(Vector2i(30, y), 0, Vector2i(0, 1 + y % 3))
 
 func _place_phone() -> void:
 	var phone := PHONE_SCENE.instantiate() as Area2D
