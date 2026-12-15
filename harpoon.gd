@@ -4,6 +4,10 @@ enum State { PATROL, INVESTIGATE, PURSUE, CONFUSED }
 
 const DIRECTION_STEP: float = PI / 4.0
 const NAVIGATION_CLEARANCE_CELLS: int = 1
+const SPRINT_WAVE_ARC_COUNT: int = 6
+const SPRINT_WAVE_ARC_RADIUS: float = 11.0
+const SPRINT_WAVE_ARC_SPACING: float = 24.0
+const SPRINT_WAVE_TRAVEL_SPEED: float = 520.0
 
 @export_range(0.0, 300.0, 1.0) var patrol_speed: float = 55.0
 @export_range(0.0, 300.0, 1.0) var investigate_speed: float = 75.0
@@ -35,6 +39,11 @@ var _navigation_path_index: int = 0
 var _navigation_target_cell := Vector2i(-1, -1)
 var _phone_signal_handlers: Dictionary = {}
 var _player_overlap_query := PhysicsShapeQueryParameters2D.new()
+var _directional_wave_active: bool = false
+var _directional_wave_source: Vector2
+var _directional_wave_target: Vector2
+var _directional_wave_elapsed: float = 0.0
+var _directional_wave_duration: float = 0.0
 
 @onready var navigation_layer: TileMapLayer = get_parent().get_node("TileMapLayer")
 @onready var waypoint_root: Node2D = get_parent().get_node("PatrolWaypoints")
@@ -45,6 +54,7 @@ var _player_overlap_query := PhysicsShapeQueryParameters2D.new()
 @onready var danger_audio: AudioStreamPlayer = $DangerAudio
 
 func _ready() -> void:
+	set_process(false)
 	_random.randomize()
 	_build_navigation_grid()
 	for waypoint in waypoint_root.get_children():
@@ -67,6 +77,47 @@ func _ready() -> void:
 	targeting_area.body_exited.connect(_on_targeting_area_body_exited)
 	hearing_area.area_entered.connect(_on_hearing_area_area_entered)
 	hearing_area.area_exited.connect(_on_hearing_area_area_exited)
+
+func _process(delta: float) -> void:
+	if not _directional_wave_active:
+		return
+
+	_directional_wave_elapsed += delta
+	if _directional_wave_elapsed >= _directional_wave_duration:
+		_directional_wave_active = false
+		set_process(false)
+	queue_redraw()
+
+func _draw() -> void:
+	if not _directional_wave_active:
+		return
+
+	var source_position := to_local(_directional_wave_source)
+	var target_position := to_local(_directional_wave_target)
+	var travel_vector := target_position - source_position
+	var distance := travel_vector.length()
+	if distance == 0.0:
+		return
+
+	var direction := travel_vector / distance
+	var angle := direction.angle()
+	var traveled_distance := _directional_wave_elapsed * SPRINT_WAVE_TRAVEL_SPEED
+	var alpha := 1.0 - _directional_wave_elapsed / _directional_wave_duration
+	var wave_color := Color(0.45, 0.8, 1.0, alpha)
+	for arc_index in SPRINT_WAVE_ARC_COUNT:
+		var arc_distance := traveled_distance - arc_index * SPRINT_WAVE_ARC_SPACING
+		if arc_distance < 0.0 or arc_distance > distance:
+			continue
+		draw_arc(
+			source_position + direction * arc_distance,
+			SPRINT_WAVE_ARC_RADIUS,
+			angle - PI / 2.0,
+			angle + PI / 2.0,
+			20,
+			wave_color,
+			2.0,
+			true
+		)
 
 func _physics_process(delta: float) -> void:
 	if not GameManager.is_round_active and not preview_mode:
@@ -345,6 +396,8 @@ func _transition_to(next_state: State) -> void:
 	if current_state == State.PURSUE:
 		_sprint_pursuit_timer = sprint_pursuit_memory if GameManager.is_player_sprinting else 0.0
 		_pursuit_has_seen_player = false
+		if GameManager.is_player_sprinting:
+			_start_directional_sprint_wave()
 		GameManager.notify_harpoon_pursuit_started()
 		danger_audio.play()
 	elif next_state == State.PATROL:
@@ -369,6 +422,21 @@ func _on_targeting_area_body_exited(body: Node2D) -> void:
 	if body == player_target:
 		if current_state != State.PURSUE:
 			player_target = null
+
+func _start_directional_sprint_wave() -> void:
+	if not is_instance_valid(player_target):
+		return
+
+	_directional_wave_source = player_target.global_position
+	_directional_wave_target = global_position
+	_directional_wave_elapsed = 0.0
+	_directional_wave_duration = (
+	(_directional_wave_target - _directional_wave_source).length()
+	+ SPRINT_WAVE_ARC_SPACING * (SPRINT_WAVE_ARC_COUNT - 1)
+	) / SPRINT_WAVE_TRAVEL_SPEED
+	_directional_wave_active = true
+	set_process(true)
+	queue_redraw()
 
 func _on_hearing_area_area_entered(area: Area2D) -> void:
 	if not area.is_in_group("phones") or not area.has_signal("notification_played"):

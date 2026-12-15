@@ -40,3 +40,10 @@ When a phone makes a noise, one of several notification sounds will play. When M
 * A signal will be emitted when Mr. Harpoon enters PURSUE mode to trigger the needed visual and audio effects.
 * A signal will be emitted when Mr. Harpoon captures the player to trigger the game end sequence and display the final score and restart page
 This is all I can think of right now, but I may realize I need more later.
+
+
+# Playtest & Iteration Log
+* Zeke used the sprinting mechanic immediately upon entering the game and would repeatedly be captured by Mr. Harpoon. **Improvement**: Add two sets of wave particles to indicate that sprinting makes noise that Mr. Harpoon can detect, even through walls. The first is a constant set of circlular waves eminating from the player while sprinting. The second is a directional wave towards Mr. Harpoon that fires whenever Mr. Harpoon detects the sprinting.
+* Juan Jose struggled to escape from Mr. Harpoon at the beginning of the game because walking speed is too slow to get out of the line of sight of Mr. Harpoon's first waypoint but sprinting attracts him faster. **Improvement**: Move Mr. Harpoon further back into the level so it takes him a bit more time to reach the first waypoint, giving the player more time to escape the starting zone.
+* Juan Jose took a second to figure out which button to press to collect the phone. **Improvement**: Add a note to the HUD that says "Press e to collect" and "Press shift or control to sprint" that disappear after that action is done for the first time.
+* Mr. Soistmann could not find the player. **Improvement**: Make the player green to contrast the grey-blue background.

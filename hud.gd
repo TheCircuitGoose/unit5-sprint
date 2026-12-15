@@ -3,6 +3,7 @@ extends CanvasLayer
 @onready var phone_count_label: Label = $PhoneCountLabel
 @onready var next_goal_label: Label = $NextGoalLabel
 @onready var time_label: Label = $TimeLabel
+@onready var action_tip_label: Label = $ActionTipLabel
 @onready var pursuit_border: Panel = $PursuitBorder
 @onready var end_overlay: Control = $EndOverlay
 @onready var end_title_label: Label = $EndOverlay/Panel/EndTitleLabel
@@ -13,9 +14,13 @@ extends CanvasLayer
 
 var _pursuit_tween: Tween
 var _end_zoom_tween: Tween
+var _has_sprinted: bool = false
+var _phones_in_range: Dictionary = {}
 
 func _ready() -> void:
 	GameManager.player_phone_count_changed.connect(_on_player_phone_count_changed)
+	GameManager.player_sprinting_changed.connect(_on_player_sprinting_changed)
+	GameManager.player_phone_range_changed.connect(_on_player_phone_range_changed)
 	GameManager.time_updated.connect(_on_time_updated)
 	GameManager.round_ended.connect(_on_round_ended)
 	GameManager.harpoon_pursuit_started.connect(_on_harpoon_pursuit_started)
@@ -24,10 +29,13 @@ func _ready() -> void:
 
 	_on_player_phone_count_changed(GameManager.player_phone_count)
 	_on_time_updated(GameManager.time_left)
+	_has_sprinted = GameManager.is_player_sprinting
+	_update_action_tip()
 	end_overlay.visible = false
 
 func _on_player_phone_count_changed(phone_count: int) -> void:
 	phone_count_label.text = "Phones: %d" % phone_count
+
 	var current_stars := 0
 	var next_goal := GameManager.one_star_goal
 	if phone_count >= GameManager.three_star_goal:
@@ -43,6 +51,29 @@ func _on_player_phone_count_changed(phone_count: int) -> void:
 		next_goal_label.text = _star_display(current_stars)
 	else:
 		next_goal_label.text = "%s; %d more until %s" % [_star_display(current_stars), next_goal - phone_count, _star_display(current_stars + 1)]
+
+func _on_player_sprinting_changed(is_sprinting: bool) -> void:
+	if is_sprinting:
+		_has_sprinted = true
+		_update_action_tip()
+
+func _on_player_phone_range_changed(phone: Area2D, is_in_range: bool) -> void:
+	var phone_id := phone.get_instance_id()
+	if is_in_range:
+		_phones_in_range[phone_id] = true
+	else:
+		_phones_in_range.erase(phone_id)
+	_update_action_tip()
+
+func _update_action_tip() -> void:
+	if not _phones_in_range.is_empty():
+		action_tip_label.text = "Press e to collect"
+		action_tip_label.show()
+	elif not _has_sprinted:
+		action_tip_label.text = "Press shift or control to sprint"
+		action_tip_label.show()
+	else:
+		action_tip_label.hide()
 
 func _star_display(filled_stars: int) -> String:
 	return "★".repeat(filled_stars) + "☆".repeat(3 - filled_stars)

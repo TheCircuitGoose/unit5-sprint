@@ -63,13 +63,19 @@ func _input(event: InputEvent) -> void:
 
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player"):
-		_player_in_range = true
 		_player = body
+		_set_player_in_range(true)
 
 func _on_body_exited(body: Node2D) -> void:
 	if body == _player:
-		_player_in_range = false
+		_set_player_in_range(false)
 		_player = null
+
+func _set_player_in_range(is_in_range: bool) -> void:
+	if _player_in_range == is_in_range:
+		return
+	_player_in_range = is_in_range
+	GameManager.player_phone_range_changed.emit(self, is_in_range)
 
 func _play_notification() -> void:
 	if not GameManager.is_round_active or not _is_on_screen():
@@ -101,6 +107,8 @@ func collect_by_harpoon() -> void:
 		return
 	_collecting = true
 	set_deferred("monitoring", false)
+	_set_player_in_range(false)
+	_player = null
 	picked_up.emit()
 	pickup_audio.play()
 	var tween := create_tween()
@@ -114,6 +122,7 @@ func _collect() -> void:
 		return
 	_collecting = true
 	set_deferred("monitoring", false)
+	_set_player_in_range(false)
 	picked_up.emit()
 	if is_instance_valid(_player):
 		GameManager.collect_player_phone()

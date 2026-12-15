@@ -1,6 +1,7 @@
 extends Node
 
 signal player_sprinting_changed(is_sprinting: bool)
+signal player_phone_range_changed(phone: Area2D, is_in_range: bool)
 signal player_phone_count_changed(phone_count: int)
 signal time_updated(seconds_left: int)
 signal round_ended(won: bool)

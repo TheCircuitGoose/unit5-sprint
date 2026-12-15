@@ -34,4 +34,4 @@ offset_left = -12.0
 offset_top = -12.0
 offset_right = 12.0
 offset_bottom = 12.0
-color = Color(0.16233149, 0.38035366, 0.59982055, 1)
+color = Color(0.09803922, 0.8, 0.36862746, 1)

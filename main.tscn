@@ -14,10 +14,10 @@ metadata/two_star_goal = 7
 metadata/three_star_goal = 10
 
 [node name="Player" parent="." unique_id=1396143607 instance=ExtResource("1_ig7tw")]
-position = Vector2(40, 89)
+position = Vector2(112, 115)
 
 [node name="Harpoon" parent="." unique_id=1348938592 instance=ExtResource("4_harpoon")]
-position = Vector2(649, 409)
+position = Vector2(686, 439)
 
 [node name="HUD" parent="." unique_id=1688455577 instance=ExtResource("5_hud")]
 
